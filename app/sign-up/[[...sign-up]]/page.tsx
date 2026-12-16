@@ -53,6 +53,9 @@ export default function SignUpPage() {
       const result = await signUp.attemptEmailAddressVerification({ code: codigo })
       if (result.status === 'complete') {
         await setActive({ session: result.createdSessionId })
+        if (typeof window !== 'undefined' && (window as any).fbq) {
+          (window as any).fbq('track', 'CompleteRegistration')
+        }
         window.location.href = '/'
       }
     } catch (err: any) {
