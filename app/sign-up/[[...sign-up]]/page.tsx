@@ -1,11 +1,16 @@
 'use client'
 
-import { useSignUp } from '@clerk/nextjs'
-import { useState } from 'react'
+import { useSignUp, useAuth } from '@clerk/nextjs'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
 export default function SignUpPage() {
   const { isLoaded, signUp, setActive } = useSignUp()
+  const { isSignedIn } = useAuth()
+
+  useEffect(() => {
+    if (isSignedIn) window.location.href = '/'
+  }, [isSignedIn])
 
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
