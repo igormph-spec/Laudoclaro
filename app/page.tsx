@@ -5,6 +5,7 @@ import { UserButton, useAuth } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 
 const FREE_LIMIT = 1 // 1º laudo gratuito
+type PlanoUI = 'avulso' | 'pacote3' | 'starter' | 'familia' | 'premium'
 
 interface HistoricoItem {
   id: string
@@ -183,6 +184,18 @@ export default function Home() {
   // Publicidade nativa
   const [parceiroDismissed, setParceiroDismissed] = useState(false)
 
+  // Código de cortesia
+  const [codigoDigitado, setCodigoDigitado] = useState('')
+  const [mostrarCodigo, setMostrarCodigo] = useState(false)
+  const [resgatando, setResgatando] = useState(false)
+  const [msgCodigo, setMsgCodigo] = useState<{ ok: boolean; texto: string } | null>(null)
+
+  // Guarda o código vindo do QR (?cod=...) antes do redirecionamento ao login
+  useEffect(() => {
+    const cod = new URLSearchParams(window.location.search).get('cod')
+    if (cod) localStorage.setItem('laudoclaro_cod', cod)
+  }, [])
+
   useEffect(() => {
     if (isLoaded && !isSignedIn) router.push('/sign-in')
   }, [isLoaded, isSignedIn, router])
@@ -210,6 +223,45 @@ export default function Home() {
       setHistorico(carregarHistorico())
     }
   }, [isSignedIn, carregarPerfil])
+
+  const resgatarCodigo = useCallback(async (codigo: string) => {
+    if (!codigo.trim()) return
+    setResgatando(true)
+    setMsgCodigo(null)
+    try {
+      const res = await fetch('/api/resgatar-codigo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ codigo })
+      })
+      const data = await res.json()
+      if (data.ok) {
+        setCredits(data.credits)
+        setCodigoDigitado('')
+        setMostrarCodigo(false)
+        setMsgCodigo({ ok: true, texto: `🎁 ${data.creditosAdicionados} laudos de cortesia adicionados à sua conta!` })
+      } else if (data.erro === 'ja_resgatado') {
+        setMsgCodigo({ ok: false, texto: 'Este código já foi usado na sua conta.' })
+      } else if (data.erro === 'codigo_invalido') {
+        setMsgCodigo({ ok: false, texto: 'Código inválido. Confira e tente novamente.' })
+      } else {
+        setMsgCodigo({ ok: false, texto: 'Não foi possível resgatar agora. Tente novamente.' })
+      }
+    } catch {
+      setMsgCodigo({ ok: false, texto: 'Erro de conexão. Tente novamente.' })
+    } finally {
+      setResgatando(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isSignedIn || !perfilCarregado) return
+    const pendente = localStorage.getItem('laudoclaro_cod')
+    if (pendente) {
+      localStorage.removeItem('laudoclaro_cod')
+      resgatarCodigo(pendente)
+    }
+  }, [isSignedIn, perfilCarregado, resgatarCodigo])
 
   const salvarTelefone = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -517,6 +569,59 @@ export default function Home() {
             </p>
           </div>
 
+          {msgCodigo && (
+            <div style={{
+              width: '100%', maxWidth: '680px', marginBottom: '16px', padding: '12px 16px',
+              borderRadius: '12px', fontSize: '0.88rem', textAlign: 'center',
+              background: msgCodigo.ok ? '#eafaf1' : '#fdecea',
+              color: msgCodigo.ok ? '#1e8449' : '#c0392b'
+            }}>
+              {msgCodigo.texto}
+            </div>
+          )}
+
+          {mostrarCodigo && (
+            <form
+              onSubmit={e => { e.preventDefault(); resgatarCodigo(codigoDigitado) }}
+              style={{ width: '100%', maxWidth: '680px', marginBottom: '16px', display: 'flex', gap: '8px' }}
+            >
+              <input
+                value={codigoDigitado}
+                onChange={e => setCodigoDigitado(e.target.value)}
+                placeholder="Digite seu código"
+                autoCapitalize="characters"
+                style={{
+                  flex: 1, padding: '12px 14px', borderRadius: '12px',
+                  border: '1.5px solid #e0e8f5', fontSize: '0.95rem', outline: 'none'
+                }}
+              />
+              <button
+                type="submit"
+                disabled={resgatando || !codigoDigitado.trim()}
+                style={{
+                  padding: '12px 20px', borderRadius: '12px', border: 'none',
+                  background: 'linear-gradient(135deg, #6c9bd2, #4a7abf)', color: 'white',
+                  fontWeight: 700, cursor: resgatando ? 'not-allowed' : 'pointer',
+                  opacity: resgatando || !codigoDigitado.trim() ? 0.6 : 1
+                }}
+              >
+                {resgatando ? '...' : 'Resgatar'}
+              </button>
+            </form>
+          )}
+
+          {!(semCreditos || erroTraducao === 'sem_creditos') && !mostrarCodigo && (
+            <button
+              onClick={() => setMostrarCodigo(true)}
+              style={{
+                background: 'none', border: 'none', color: '#6c9bd2', fontSize: '0.82rem',
+                cursor: 'pointer', textDecoration: 'underline', marginBottom: '16px'
+              }}
+            >
+              Tenho um código
+            </button>
+          )}
+
           {/* Paywall — pacotes de créditos (compra única, sem mensalidade) */}
           {(semCreditos || erroTraducao === 'sem_creditos') && (
             <div style={{
@@ -557,13 +662,17 @@ export default function Home() {
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '20px' }}>
-                {/* Plano Starter */}
-                {(['starter', 'familia', 'premium'] as const).map((planoId) => {
+                {((modoPagamento === 'mensal'
+                  ? ['starter', 'familia', 'premium']
+                  : ['avulso', 'pacote3', 'familia']) as PlanoUI[]
+                ).map((planoId) => {
                   const mensal = modoPagamento === 'mensal'
                   const info = {
-                    starter: { emoji: '🔰', nome: 'Starter', preco: 'R$ 19,90', periodo: mensal ? '/mês' : '', laudos: mensal ? '5 laudos/mês' : '5 laudos', desc: 'Para uso eventual', destaque: false },
-                    familia: { emoji: '👨‍👩‍👧', nome: 'Família', preco: 'R$ 39,90', periodo: mensal ? '/mês' : '', laudos: mensal ? '20 laudos/mês' : '20 laudos', desc: 'O mais popular', destaque: true },
-                    premium: { emoji: '🏆', nome: 'Premium', preco: 'R$ 79,90', periodo: mensal ? '/mês' : '', laudos: mensal ? '60 laudos/mês' : '60 laudos', desc: 'Para uso frequente', destaque: false },
+                    avulso: { emoji: '📄', nome: 'Avulso', preco: 'R$ 9,90', periodo: '', laudos: '1 laudo', desc: 'Para um exame só', destaque: false },
+                    pacote3: { emoji: '📚', nome: 'Pacote 3', preco: 'R$ 19,90', periodo: '', laudos: '3 laudos', desc: 'O mais popular', destaque: true },
+                    starter: { emoji: '🔰', nome: 'Starter', preco: 'R$ 19,90', periodo: '/mês', laudos: '5 laudos/mês', desc: 'Para uso eventual', destaque: false },
+                    familia: { emoji: '👨‍👩‍👧', nome: 'Família', preco: 'R$ 39,90', periodo: mensal ? '/mês' : '', laudos: mensal ? '20 laudos/mês' : '20 laudos', desc: mensal ? 'O mais popular' : 'Para toda a família', destaque: mensal },
+                    premium: { emoji: '🏆', nome: 'Premium', preco: 'R$ 79,90', periodo: '/mês', laudos: '60 laudos/mês', desc: 'Para uso frequente', destaque: false },
                   }[planoId]
                   const carregando = iniciandoPagamento && planoSelecionado === planoId
                   return (
@@ -608,6 +717,15 @@ export default function Home() {
                     </div>
                   )
                 })}
+              </div>
+
+              <div style={{ textAlign: 'center', marginBottom: '14px' }}>
+                <button
+                  onClick={() => setMostrarCodigo(v => !v)}
+                  style={{ background: 'none', border: 'none', color: '#6c9bd2', fontSize: '0.82rem', cursor: 'pointer', textDecoration: 'underline' }}
+                >
+                  Tenho um código
+                </button>
               </div>
 
               <p style={{ color: '#b0b8cc', fontSize: '0.72rem', textAlign: 'center', margin: 0 }}>

@@ -3,6 +3,17 @@
 // NUNCA duplicar estes valores em outro arquivo.
 
 export const PLANOS = {
+  avulso: {
+    titulo: 'LaudoClaro — 1 laudo',
+    tituloMensal: 'LaudoClaro Avulso - 1 laudo',
+    preco: 9.90, creditos: 1,
+  },
+  pacote3: {
+    titulo: 'LaudoClaro — Pacote com 3 laudos',
+    tituloMensal: 'LaudoClaro Pacote - 3 laudos',
+    preco: 19.90, creditos: 3,
+  },
+  // Planos abaixo: mantidos para renovações e webhooks de quem já comprou.
   starter: {
     titulo: 'LaudoClaro — Plano Starter (5 laudos)',
     // ATENÇÃO: o MP limita "reason" da assinatura a 40 caracteres

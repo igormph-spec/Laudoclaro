@@ -101,6 +101,8 @@ async function processarTraducao(userId: string, request: NextRequest) {
     return NextResponse.json({ erro: JSON.stringify(data) }, { status: 500 })
   }
 
+  console.log('[uso-ia]', JSON.stringify({ rota: 'traduzir', ...data.usage }))
+
   // Debita crédito APÓS sucesso da IA — nunca antes
   const novosCredits = primeiroLaudoGratis ? credits : credits - 1
   await client.users.updateUserMetadata(userId, {

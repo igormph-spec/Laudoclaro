@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
     }
 
     const data = await res.json()
+    console.log('[uso-ia]', JSON.stringify({ rota: 'extrair-texto', ...data.usage }))
     const texto = data.content?.[0]?.text?.trim() ?? ''
 
     if (!texto) {
