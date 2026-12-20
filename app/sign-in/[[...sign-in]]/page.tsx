@@ -72,7 +72,7 @@ export default function SignInPage() {
       else if (code === 'form_identifier_not_found') setErro('E-mail não encontrado. Verifique ou cadastre-se.')
       else if (code === 'too_many_requests') setErro('Muitas tentativas. Aguarde alguns minutos.')
       else if (code === 'session_exists') { setLoginOk(true); await redirecionar(); return }
-      else setErro(err?.errors?.[0]?.message || 'Erro ao entrar. Verifique seus dados.')
+      else setErro(`${err?.errors?.[0]?.message || 'Erro ao entrar. Verifique seus dados.'}${code ? ` (${code})` : ''}`)
     }
     setLoading(false)
   }
@@ -88,8 +88,9 @@ export default function SignInPage() {
       setSucesso(`Código enviado para ${emailReset}. Verifique sua caixa de entrada.`)
     } catch (err: any) {
       const code = err?.errors?.[0]?.code
+      if (code === 'session_exists') { window.location.href = '/'; return }
       if (code === 'form_identifier_not_found') setErro('E-mail não encontrado.')
-      else setErro(err?.errors?.[0]?.message || 'Erro ao enviar código.')
+      else setErro(`${err?.errors?.[0]?.message || 'Erro ao enviar código.'}${code ? ` (${code})` : ''}`)
     }
     setLoading(false)
   }
@@ -119,11 +120,14 @@ export default function SignInPage() {
         await redirecionar()
         return
       }
+      setErro(`Não foi possível concluir a redefinição (etapa: ${result.status}).`)
     } catch (err: any) {
       const code = err?.errors?.[0]?.code
-      if (code === 'form_code_incorrect') setErro('Código incorreto. Verifique o e-mail e tente novamente.')
+      if (code === 'session_exists') { window.location.href = '/'; return }
+      if (code === 'form_code_incorrect') setErro('Código incorreto. Use o código do e-mail MAIS RECENTE, sem espaços.')
       else if (code === 'form_code_expired') setErro('Código expirado. Solicite um novo.')
-      else setErro(err?.errors?.[0]?.message || 'Erro ao redefinir senha.')
+      else if (code === 'form_password_pwned') setErro('Essa senha é muito comum. Escolha outra, com letras, números e um símbolo.')
+      else setErro(`${err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || 'Erro ao redefinir senha.'}${code ? ` (${code})` : ''}`)
     }
     setLoading(false)
   }
