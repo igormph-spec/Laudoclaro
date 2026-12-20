@@ -65,6 +65,7 @@ export default function SignInPage() {
         await redirecionar()
         return
       }
+      setErro(`Não foi possível concluir o login (etapa: ${result.status}). Tente "Esqueci a senha" para redefinir o acesso.`)
     } catch (err: any) {
       const code = err?.errors?.[0]?.code
       if (code === 'form_password_incorrect') setErro('Senha incorreta. Use "Esqueci a senha" para redefinir.')

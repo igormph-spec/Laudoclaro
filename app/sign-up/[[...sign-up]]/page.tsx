@@ -39,7 +39,7 @@ export default function SignUpPage() {
       else if (code === 'form_param_format_invalid')
         setErro('E-mail inválido. Verifique e tente novamente.')
       else
-        setErro('Não foi possível criar a conta. Verifique os dados e tente novamente.')
+        setErro(`Não foi possível criar a conta${code ? ` (${code})` : ''}. Verifique os dados e tente novamente.`)
     }
     setLoading(false)
   }
@@ -186,6 +186,7 @@ export default function SignUpPage() {
                 </div>
               )}
 
+              <div id="clerk-captcha" />
               <button type="submit" disabled={loading} style={btnStyle(loading)}>
                 {loading ? 'Criando conta...' : 'Criar conta grátis'}
               </button>
