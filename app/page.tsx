@@ -197,7 +197,7 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    if (isLoaded && !isSignedIn) router.push('/sign-in')
+    if (isLoaded && !isSignedIn) router.push('/sign-up')
   }, [isLoaded, isSignedIn, router])
 
   const carregarPerfil = useCallback(async () => {
